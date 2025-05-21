@@ -19,3 +19,16 @@ TARGET_SBT_PROJECT := firesim
 # TARGET_SOURCE_DIRS = $(chipyard_dir)/generators # TODO: Add this back in
 TARGET_SOURCE_DIRS = $(chipyard_dir)/generators/firechip
 ```
+
+Edit `chipyard/sims/firesim/deploy/runtools/run_farm_deploy_managers.py` line `821` to force FPGA Config due to a read error. 
+
+```
+def slot_to_bdf(self, slotno: int) -> str:
+        # get fpga information from db
+        self.instance_logger(f"""Determine BDF for {slotno}""")
+        #collect = run(f'cat {self.JSON_DB}')
+        collect = '[{"uid": "Xilinx/21320627M01EA", "device": "xcu250_0", "bdf": "17:00.0"}]' # TODO: remove this
+        db = json.loads(collect)
+        assert slotno < len(db), f"Less FPGAs available than slots ({slotno} >= {len(db)})"
+        return db[slotno]['bdf']
+```

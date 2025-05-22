@@ -1,12 +1,18 @@
-Welcome to the chipyard wiki!
+Welcome to the Chipyard Wiki! 🎉
 
-## Build Modifications for Functionality 
+This page serves as a central hub for important information and quick guides related to Chipyard.
 
-Add this modifications for firesim repo when it's done
+## 🛠️ FireSim Build Modifications for Functionality
 
-Edit the `chipyard/sims/firesim/sim/src/main/makefrag/firesim/config.mk` as follows
+The following modifications are **temporarily required** for the FireSim repository to ensure specific functionality. Please apply these changes as described below.
 
-```
+---
+
+### 1. Makefile Configuration (`config.mk`)
+
+**Edit** the file `chipyard/sims/firesim/sim/src/main/makefrag/firesim/config.mk` as follows:
+
+```makefile
 # Directory where target-specific sources are located.
 # TARGET_SRC_DIRS ?= $(chipyard_dir)/generators/ # TODO: Add this back in
 TARGET_SRC_DIRS ?= $(chipyard_dir)/generators/firechip
@@ -15,10 +21,11 @@ TARGET_SRC_DIRS ?= $(chipyard_dir)/generators/firechip
 # TARGET_SOURCE_DIRS = $(chipyard_dir)/generators # TODO: Add this back in
 TARGET_SOURCE_DIRS = $(chipyard_dir)/generators/firechip
 ```
+### 2. Override FPGA configuration (`run_farm_deploy_managers.py`)
 
 Edit `chipyard/sims/firesim/deploy/runtools/run_farm_deploy_managers.py` line `821` to force FPGA Config due to a read error. 
 
-```
+```python
 def slot_to_bdf(self, slotno: int) -> str:
         # get fpga information from db
         self.instance_logger(f"""Determine BDF for {slotno}""")

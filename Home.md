@@ -4,7 +4,7 @@ This page serves as a central hub for important information and quick guides rel
 
 ## Guides
 
-- [Complete Workflow for Building and Simulating a New Module](https://github.com/tchanah/chipyard/wiki/ModuleWorkFlow)
+- [Complete Workflow for Building and Simulating a New Module](https://github.com/tchanah/chipyard/wiki/Complete-Workflow-for-Building-and-Simulating-a-New-Module)
 
 ## 🛠️ FireSim Build Modifications for Functionality
 

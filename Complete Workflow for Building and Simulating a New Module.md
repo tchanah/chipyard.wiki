@@ -1,5 +1,3 @@
-# Workflow for Building and Simulating a New Module
-
 Following document will run you through the full `Chipayard` build process as done on `UNO250` including the integrated `Firesim` Simulation workflow for a custom module that you constructed.
 
 ## Building `Chipyard` and `Firesim`

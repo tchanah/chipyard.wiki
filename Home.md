@@ -2,11 +2,13 @@ Welcome to the Chipyard Wiki! 🎉
 
 This page serves as a central hub for important information and quick guides related to Chipyard.
 
+## Guides
+
+- [Complete Workflow for Building and Simulating a New Module](https://github.com/tchanah/chipyard/wiki/ModuleWorkFlow)
+
 ## 🛠️ FireSim Build Modifications for Functionality
 
 The following modifications are **temporarily required** for the FireSim repository to ensure specific functionality. Please apply these changes as described below.
-
----
 
 ### 1. Makefile Configuration (`config.mk`)
 

@@ -188,7 +188,7 @@ firesim buildbitstream
 > There can be working configs which don't include all the modules and workflows which will build sucessfully but don't work at all. (Trust me, I made 3 or 4 - 4 hour builds like that)
 > This is where the print statements inside the Harness and Other configs comes in handy.
 > In our case, `[Chipyard Harness Binder]` prints and the `[PacketModifierConnector]` prints need to appear in the build log if the harness is properly integrated.
-> Make sure to check the log while it's running to ensure above integrations are happening properly. (In my case, above prints appear in around `line 400` of the log. For a build with 11400+ lines, that's a huge time saver.)
+> Make sure to check the log while it's running to ensure above integrations are happening properly. (In my case, above prints appear in around `line 400` of the log. For a build log with 11400+ lines, that's a huge time saver.)
 
 05. Update `config_hwdb.yaml` inside `chipyard/sims/firesim/deploy` with the following config fragment to integrate the newly generated bitstream to run the workload.
 You can find the following config with the correct `bitstream_tar` location at the very end of the `buildbitsream` log, located at `chipyard/sims/firesim/deploy/logs`.

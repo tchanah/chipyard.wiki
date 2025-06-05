@@ -206,7 +206,7 @@ firesim infrasetup
 firesim runworkload
 ```
 
-07. Running the workload will show you a sttsus screen with information which won't really show you the output. 
+07. Running the workload will show you a status screen with information which won't really show you the output. 
 If you want to monitor the outputs, ssh into `localhost` and screen into the simulation.
 ```bash
 ssh localhost

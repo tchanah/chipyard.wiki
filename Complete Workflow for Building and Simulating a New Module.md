@@ -143,12 +143,23 @@ As an example [`FireSimRecursiveDoublingConfig`](https://github.com/tchanah/chip
         bit_builder_recipe: bit-builder-recipes/xilinx_alveo_u250.yaml
     ```
 
-    - In `config_build.yaml`, add the above config.
-    Make sure to comment out any other configs inside `builds_to_run`.
-    ```yaml
-    builds_to_run:
-        - alveo_u250_firesim_recursivedoubling
-    ```
+    - In `config_build.yaml`, add the following configs.
+        - Edit the `default_build_dir` in `build_farm` with the relevant directory. 
+        I'm sticking with the same directory as `FIRESIM_RUNS_DIR`
+        ```yaml
+        build_farm:
+            base_recipe: build-farm-recipes/externally_provisioned.yaml
+            recipe_arg_overrides:
+                # REQUIRED: (replace this) default location of build directory on build host.
+                default_build_dir: /home/fpga/chettige/chipyard-build/FIRESIM_RUNS_DIR
+        ```
+        
+        - Add the above config made in `config_build_recipes.yaml` to `builds_to_run`.
+        Make sure to comment out any other configs inside `builds_to_run`.
+        ```yaml
+        builds_to_run:
+            - alveo_u250_firesim_recursivedoubling
+        ```
 
     - In `config_runtime.yaml`, add the following configs.
         
@@ -187,6 +198,10 @@ firesim buildbitstream
 > This is where the print statements inside the Harness and Other configs comes in handy.
 > In our case, `[Chipyard Harness Binder]` prints and the `[PacketModifierConnector]` prints need to appear in the build log if the harness is properly integrated.
 > Make sure to check the log while it's running to ensure above integrations are happening properly. (In my case, above prints appear in around `line 400` of the log. For a build log with 11400+ lines, that's a huge time saver.)
+
+> [!IMPORTANT]
+> If you're facing stackoverflow errors when running above command, there's a high chance the debug prints are the culprit. 
+> Make sure to turn off debugging in `TargetConfig` and you will most probably be set.
 
 05. Update `config_hwdb.yaml` inside `chipyard/sims/firesim/deploy` with the following config fragment to integrate the newly generated bitstream to run the workload.
 You can find the following config with the correct `bitstream_tar` location at the very end of the `buildbitsream` log, located at `chipyard/sims/firesim/deploy/logs`.

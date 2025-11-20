@@ -199,9 +199,24 @@ firesim buildbitstream
 > In our case, `[Chipyard Harness Binder]` prints and the `[PacketModifierConnector]` prints need to appear in the build log if the harness is properly integrated.
 > Make sure to check the log while it's running to ensure above integrations are happening properly. (In my case, above prints appear in around `line 400` of the log. For a build log with 11400+ lines, that's a huge time saver.)
 
+> [!WARNING]  
+> The build and the following commands takes up a lot of time and there's a high chance the remote connection will be disconnected before completeion.
+> Use `tmux` to allow the comands to run in the system even when the `ssh` is diconnected. 
+> ```
+> tmux ls     // List active sessions
+> tmux attach -t firesim_build     // Attach th the exisitng session
+> tmux new -s firesim_build     // Ceate a new session
+> tmux kill-session -t firesim_build     // Kill the session
+>```
+> To kill the session while inside, press `ctrl+b` + `Enter`
+> To detach from the current session while inside it, so that it can left to run, press `ctrl+b` + `d`
+
 > [!IMPORTANT]
 > If you're facing stackoverflow errors when running above command, there's a high chance the debug prints are the culprit. 
 > Make sure to turn off debugging in `TargetConfig` and you will most probably be set.
+
+> [!IMPORTANT]
+> If the system power cycles, there's  a high chance Xilinx XDMA and XVSEC drivers are unmounted. Follow guide [here](https://docs.fires.im/en/1.18.0/Getting-Started-Guides/On-Premises-FPGA-Getting-Started/Initial-Setup/Xilinx-Alveo-U250.html#install-the-xilinx-xdma-and-xvsec-drivers)
 
 05. Update `config_hwdb.yaml` inside `chipyard/sims/firesim/deploy` with the following config fragment to integrate the newly generated bitstream to run the workload.
 You can find the following config with the correct `bitstream_tar` location at the very end of the `buildbitsream` log, located at `chipyard/sims/firesim/deploy/logs`.

@@ -187,6 +187,11 @@ As an example [`FireSimRecursiveDoublingConfig`](https://github.com/tchanah/chip
 04. Build the bitstream for the simulation.
 If you're making a simulation incoprating `icenet` as we direct here, this will take somehwere around 4 hours to complete.
 Grab a coffee, a book, or simply watch one of the Lord of the Rings Extended Edition films while the synthesis is going on. 
+But before you begin, make sure to delete the generated sources because there a chance the changes to harness and connector 
+are not determined to be synthesized. 
+```bash
+rm -rf chipyard/sims/firesim/sim/generated-src/*
+```
 
 ```bash
 firesim buildbitstream

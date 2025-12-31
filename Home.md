@@ -38,3 +38,14 @@ def slot_to_bdf(self, slotno: int) -> str:
         assert slotno < len(db), f"Less FPGAs available than slots ({slotno} >= {len(db)})"
         return db[slotno]['bdf']
 ```
+For 8 node system, the following config is hard-coded. 
+```python
+def slot_to_bdf(self, slotno: int) -> str:
+        # get fpga information from db
+        self.instance_logger(f"""Determine BDF for {slotno}""")
+        # collect = run(f'cat {self.JSON_DB}')
+        collect = '[{"uid": "Xilinx/213308367035A", "device": "xcu250_0", "bdf": "25:00.0"}, {"uid": "Xilinx/21330836700WA", "device": "xcu250_0_1", "bdf": "81:00.0"}, {"uid": "Xilinx/21330836904VA", "device": "xcu250_0_2", "bdf": "c1:00.0"}, {"uid": "Xilinx/21330836904EA", "device": "xcu250_0_3", "bdf": "61:00.0"}, {"uid": "Xilinx/21330836700MA", "device": "xcu250_0_4", "bdf": "01:00.0"}, {"uid": "Xilinx/21330836701DA", "device": "xcu250_0_5", "bdf": "a1:00.0"}, {"uid": "Xilinx/21330836904HA", "device": "xcu250_0_6", "bdf": "e1:00.0"}, {"uid": "Xilinx/213308367021A", "device": "xcu250_0_7", "bdf": "41:00.0"}]'
+        db = json.loads(collect)
+        assert slotno < len(db), f"Less FPGAs available than slots ({slotno} >= {len(db)})"
+        return db[slotno]['bdf']
+```

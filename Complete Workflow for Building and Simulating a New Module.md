@@ -471,6 +471,11 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
     firesim infrasetup && firesim runworkload
     ```
 
+    > [!WARNING]  
+    > If you're running an old bitstream, for some weird reason, drivers are not mounted from the `results-build` directory. 
+    > They use the latest drivers from `chipyard/sims/firesim/sim/output/xilinx_alveo_u250/xilinx_alveo_u250-firesim-FireSim-FireSimRecursiveDoublingWithDMARocketConfig-WithPrintfSynthesis_BaseXilinxAlveoU250Config/FireSim-xilinx_alveo_u250` (Note the subfolder name will be different depeding on the config used)
+    > So before you run, make sure to copy the drivers from the `results-build` directory to the `output` directory.
+
 08. Running the workload will show you a status screen with information which won't really show you the output. 
     If you want to monitor the outputs, ssh into `localhost` and screen into the simulation.
     ```bash

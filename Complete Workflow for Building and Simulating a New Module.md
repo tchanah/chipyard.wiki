@@ -123,6 +123,7 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
     ```
 
     We skip the installation for 8 node setup but update the above file with the 8 binaries needed for testing. 
+    Make sure to create a empty folder at `chipyard/sims/firesim/deploy/workloads/recursivedoublingforchunks-baremetal` for runtime requirements.
     In this case, the file is `chipyard/sims/firesim/deploy/workloads/recursivedoublingforchunks-baremetal.json` and the file contains:
 
     ```json
@@ -170,6 +171,53 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
     }
     ```
 
+    For PyTorch workload, create a empty folder at `chipyard/sims/firesim/deploy/workloads/pytorch_gloo` and create the file `chipyard/sims/firesim/deploy/workloads/pytorch_gloo.json` with the following content:
+
+    ```json
+    {
+        "benchmark_name": "pytorch_gloo",
+        "common_simulation_outputs": [
+            "uartlog",
+            "synthesized-prints.out0"
+        ],
+        "common_rootfs": "../../../../../software/firemarshal/boards/default/installers/firesim/dummy.rootfs",
+        "workloads": [
+            {
+                "name": "node0",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node0.riscv"
+            },
+            {
+                "name": "node1",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node1.riscv"
+            },
+            {
+                "name": "node2",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node2.riscv"
+            },
+            {
+                "name": "node3",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node3.riscv"
+            },
+            {
+                "name": "node4",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node4.riscv"
+            },
+            {
+                "name": "node5",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node5.riscv"
+            },
+            {
+                "name": "node6",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node6.riscv"
+            },
+            {
+                "name": "node7",
+                "bootbinary": "../../../../../tests/collective/pytorch_listener-node7.riscv"
+            }
+        ]
+    }
+    ```
+
 03. Edit the configs inside `chipyard/sims/firesim/deploy` to run the workloads. 
 
     - Add your config in `TargetConfig` to `config_build_recipes.yaml`.
@@ -209,6 +257,9 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
             metasim_customruntimeconfig: null
             bit_builder_recipe: bit-builder-recipes/xilinx_alveo_u250.yaml
         ```
+
+        When build doesn't mean timing, had to switch `fpga_frequency` to `55` and `build_strategy` to `EXPLORE`.
+        Play with this depending on the design.
 
     - In `config_build.yaml`, add the following configs.
         - Edit the `default_build_dir` in `build_farm` with the relevant directory. 
@@ -311,6 +362,17 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
 
             Use `recursivedoublingforchunks-baremetal.json` for the 8 node system `workload_name`.
 
+            Following is the workload for the PyTorch test.
+            ```yaml
+            workload:
+                workload_name: pytorch_gloo.json
+                terminate_on_completion: no
+                suffix_tag: pytorch-gloo-test
+                workload_type: baremetal
+                workload_args: []
+                skip_rootfs: true
+            ```
+
 04. Make following other changes as well.
 
     - Update `chipyard/sims/firesim/sim/make/goldengate.mk` to remove dedup.
@@ -369,6 +431,12 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
             TESTER_MAC_OFFSET = 0x02
             for i in range(8):
                 full_mapping[TESTER_MAC_OFFSET + i] = i  # 0x02→Port0, 0x03→Port1, etc.
+            
+            # Add explicit mapping for PyTorch Host MACs (Offset 0x12)
+            # Required for PyTorch UDP offload traffic
+            PYTORCH_MAC_OFFSET = 0x12
+            for i in range(8):
+                full_mapping[PYTORCH_MAC_OFFSET + i] = i  # 0x12→Port0, 0x13→Port1, etc.
 
             commaseparated = ""
             for elem in full_mapping:
@@ -414,6 +482,10 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
             timeline = strftime("%Y-%m-%d--%H-%M-%S", localtime())
             ...
         ```
+
+        - Update `chipyard/sims/firesim/target-design/switch/switch.cc` with the content of the file [`switch.cc`](https://github.com/tchanah/chipyard/wiki/switch.cc) and also add the file [`udpport.h`](https://github.com/tchanah/chipyard/wiki/udpport.h) to the same folder. 
+
+
 
 05. Build the bitstream for the simulation.
     If you're making a simulation incoprating `icenet` as we direct here, this will take somehwere around 4 hours to complete.

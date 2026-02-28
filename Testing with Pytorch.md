@@ -1,7 +1,7 @@
 Guide for installing `Pytorch` from source is available at [CollectiveCommunication Wiki](https://github.iu.edu/OPEN/CollectiveCommunication/wiki/Magramal-GPU-Setup-and-Configuration#installing-pytorch-from-source). 
 
 > [!IMPORTANT]
-> Make sure to rebuild `Pytorch` after making changed. `export USE_CUDA=0` and then `python setup.py develop`
+> Make sure to rebuild `Pytorch` after making changed. `export USE_CUDA=0`, `export USE_MPI=1` and then `python setup.py develop`
 
 ## New Testing the System
 

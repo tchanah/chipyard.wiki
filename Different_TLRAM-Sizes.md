@@ -9,7 +9,6 @@ Two knobs, two builds, one run. All paths from the `chipyard/` repo root.
 
 ```scala
 new icenet.collective.WithRecursiveDoublingWithDMA(EnableDebug = true, maxChunks = 64, numMemoryBlocks = 16) ++
-new icenet.WithIceNIC(inBufFlits = 16000) ++
 ```
 - `numMemoryBlocks` = TLRAM size in KB (1 block = 1 KB). **Must be a power of 2** (2, 4, 8, 16, 32, 64, …).
 

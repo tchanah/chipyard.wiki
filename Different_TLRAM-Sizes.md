@@ -12,7 +12,6 @@ new icenet.collective.WithRecursiveDoublingWithDMA(EnableDebug = true, maxChunks
 new icenet.WithIceNIC(inBufFlits = 16000) ++
 ```
 - `numMemoryBlocks` = TLRAM size in KB (1 block = 1 KB). **Must be a power of 2** (2, 4, 8, 16, 32, 64, …).
-- `inBufFlits` = NIC receive buffer. Raise it (e.g. 16000) if the run crashes on `NIC.scala:537` under tight memory.
 
 **Chunk count** — passed at tester build time (next step), not edited in a file.
 
@@ -48,7 +47,7 @@ grep "STATE_CYCLES" output/chipyard.harness.TestHarness.RecursiveDoublingWithDMA
 ```
 - `LATENCY_CSV … TOTAL_CYCLES=…` — total cycles for the collective (lower = faster).
 - `STATE_CYCLES … memstall=…` — cycles stalled waiting for memory (0 = no reuse pressure).
-- `NIC.scala:537 … Aborting` — memory too small for the buffer to absorb backpressure → raise `numMemoryBlocks` or `inBufFlits`.
+- `NIC.scala:537 … Aborting` — memory too small for the buffer to absorb backpressure → raise `numMemoryBlocks` or `localCpuQueue` size in `NIC.scala` line 1444.
 
 The `.out` file (second grep above) holds the hardware prints (`STATE_CYCLES`, `PASSED`/`Aborting`) and is **overwritten every run** — unlike you `logs/` file, which survives if uniquely named. 
 Make sure to save it corresponding to the logs to ensure testing across multiple runs. 

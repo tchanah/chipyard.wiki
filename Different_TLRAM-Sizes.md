@@ -29,7 +29,7 @@ make clean && make CHUNKS=16 LAG=12 JITTER=0 SEED=1 SETS=1
 Tuning variables (all `-D` compile flags; default in parentheses):
 - `CHUNKS` (4) — chunks sent per level (data volume). Must be `< maxChunks` (64).
 - `SETS` (2) — full-collective repeats. Use `1` for a quick latency point.
-- `LAG` (2) — arrival pipeline depth in chunks. `0` = chunk-major (min memory); `>= CHUNKS` = level-major (worst case, deadlock-prone). **Peak resident memory ≈ `LAG`.**
+- `LAG` (2) — arrival pipeline depth in chunks. `0` = chunk-major (min memory); `>= CHUNKS` = level-major (worst case, deadlock-prone). **Peak memory ≈ `maxLevel × LAG` (= 3×LAG for 8 nodes), because a chunk stays resident across all `maxLevel` hops. Rule of thumb: `numMemoryBlocks` must exceed `3×LAG` (or `CHUNKS`, whichever is smaller) or it deadlocks.**
 - `JITTER` (0) — ± reorder window around each pipeline slot (`0` = clean deterministic order).
 - `SEED` (1) — jitter pattern seed. **Fix it when comparing TLRAM sizes; sweep it for variance.**
 

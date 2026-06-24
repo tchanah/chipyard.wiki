@@ -1,26 +1,37 @@
 # Testing different TLRAM sizes (Verilator)
 
-Two knobs, two builds, one run. All paths from the `chipyard/` repo root.
+Set the knobs, two builds, one run. All paths from the `chipyard/` repo root.
 
-## 1. Set the knobs
+## 1. Hardware knobs (need a sim rebuild)
 
-**TLRAM size** — edit `generators/chipyard/src/main/scala/config/BoomConfigs.scala`, in
+**TLRAM size** — `generators/chipyard/src/main/scala/config/BoomConfigs.scala`, in
 `RecursiveDoublingWithDMAConfig`:
 
 ```scala
 new icenet.collective.WithRecursiveDoublingWithDMA(EnableDebug = true, maxChunks = 64, numMemoryBlocks = 16) ++
 ```
-- `numMemoryBlocks` = TLRAM size in KB (1 block = 1 KB). **Must be a power of 2** (2, 4, 8, 16, 32, 64, …).
+- `numMemoryBlocks` = TLRAM size in KB (1 block = 1 KB). **Must be a power of 2** (2, 4, 8, 16, 32, …).
 
-**Chunk count** — passed at tester build time (next step), not edited in a file.
+**RX buffer** (only if a run crashes on `NIC.scala:537` under tight memory) —
+`generators/icenet/src/main/scala/NIC.scala:1444`, the `localCpuQueue` depth:
 
-## 2. Build the tester  (fast — do this whenever chunk count changes)
+```scala
+val localCpuQueue = Module(new Queue(chiselTypeOf(netio.out.bits), 6500))
+```
+- All single-node traffic funnels through this queue; too small + sustained backpressure = `NIC.scala:537` abort. (`inBufFlits` does **not** help — it's upstream of the assertion.)
+
+## 2. Build the tester  (fast — rebuild whenever any of these change)
 
 ```bash
 cd tests/collective/llm-driven
-make clean && make CHUNKS=8 SETS=1      # CHUNKS = chunks/level; SETS = repeats
+make clean && make CHUNKS=16 LAG=12 JITTER=0 SEED=1 SETS=1
 ```
-`CHUNKS` must be `<= maxChunks` (64).
+Tuning variables (all `-D` compile flags; default in parentheses):
+- `CHUNKS` (4) — chunks sent per level (data volume). Must be `< maxChunks` (64).
+- `SETS` (2) — full-collective repeats. Use `1` for a quick latency point.
+- `LAG` (2) — arrival pipeline depth in chunks. `0` = chunk-major (min memory); `>= CHUNKS` = level-major (worst case, deadlock-prone). **Peak resident memory ≈ `LAG`.**
+- `JITTER` (0) — ± reorder window around each pipeline slot (`0` = clean deterministic order).
+- `SEED` (1) — jitter pattern seed. **Fix it when comparing TLRAM sizes; sweep it for variance.**
 
 ## 3. Build the Verilator simulator  (slow — only after editing BoomConfigs.scala)
 
@@ -46,7 +57,7 @@ grep "STATE_CYCLES" output/chipyard.harness.TestHarness.RecursiveDoublingWithDMA
 ```
 - `LATENCY_CSV … TOTAL_CYCLES=…` — total cycles for the collective (lower = faster).
 - `STATE_CYCLES … memstall=…` — cycles stalled waiting for memory (0 = no reuse pressure).
-- `NIC.scala:537 … Aborting` — memory too small for the buffer to absorb backpressure → raise `numMemoryBlocks` or `localCpuQueue` size in `NIC.scala` line 1444.
+- `NIC.scala:537 … Aborting` — sustained backpressure overflowed the RX queue → raise `numMemoryBlocks`, lower `LAG`, or raise `localCpuQueue` (NIC.scala:1444).
 
 The `.out` file (second grep above) holds the hardware prints (`STATE_CYCLES`, `PASSED`/`Aborting`) and is **overwritten every run** — unlike you `logs/` file, which survives if uniquely named. 
-Make sure to save it corresponding to the logs to ensure testing across multiple runs. 
+Make sure to save it corresponding to the logs to ensure testing accross multiple runs. 

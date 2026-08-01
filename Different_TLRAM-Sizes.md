@@ -72,9 +72,9 @@ The rest overlap the partition — never sum them in:
 
 | Field | Meaning |
 |-------|---------|
-| `poolempty` | Cycles with zero free blocks, blocking or not. Pressure indicator, **not** a cost — runs ~21% even when `waitalloc` is 0. |
+| `poolempty` | Cycles with zero free blocks, blocking or not. Pressure indicator, **not** a cost — it ran 21% of a passing run before the DMA rework and 1.9% after, with `waitalloc` at 0 throughout. |
 | `tl_dwait` | Cycles in a wait state with no TileLink response yet: the exposed round-trip inside `dma`. `0` = TLRAM answers immediately. |
-| `install_mem` | Cycles the NIC had data and was refused for lack of a free block. |
+| `install_mem` | Cycles the NIC had data and was refused for lack of a free block. Excludes a chunk being written through during receive, which already owns its block. |
 | `install_state` | Cycles the NIC had data and was refused because the FSM was busy. |
 | `outnotready` | Cycles the accelerator had output ready and the NIC would not take it. |
 | `blocks_hwm` | Peak **concurrent** blocks in use (freeing lowers it). Valid only when strictly below `numMemoryBlocks`. |
@@ -87,12 +87,13 @@ Both marker lines are space-separated `key=value`, and a run needs both files: `
 
 ## 6. What to sweep
 
-> **Baseline (2026-07-31, post DMA step 1).** blk16 / CHUNKS=16 / LAG=4 / J=0 / SEED=1 / SETS=2 / DLFloat, PASSED.
-> `total=47679 idle=103 recv=8426 dma=24816 fpadd=6144 send=8190 waitalloc=0 poolempty=9810 tl_dwait=0 install_mem=9518 install_state=33336 outnotready=0 blocks_hwm=16`
-> `TOTAL_CYCLES=113009` — so ~58% of wall clock is now tester-side, not hardware.
+> **Baseline (2026-08-01, post DMA steps 1-2).** blk16 / CHUNKS=16 / LAG=4 / J=0 / SEED=1 / SETS=2 / DLFloat, PASSED.
+> `total=41544 idle=112 recv=8426 dma=18672 fpadd=6144 send=8190 waitalloc=0 poolempty=777 tl_dwait=0 install_mem=387 install_state=32019 outnotready=0 blocks_hwm=16`
+> `TOTAL_CYCLES=108765` — so ~62% of wall clock is tester-side, not hardware.
 >
-> `dma` is 52% and `waitalloc` is **exactly 0**, so DMA binds and memory does not (§7).
+> `dma` is 45% and `waitalloc` is **exactly 0**, so DMA binds and memory does not (§7).
 > `blocks_hwm=16` of 16 is clipped, so the working set is ≥16 and still unmeasured — hence blk64 for grid A.
+> Faster DMA has *lowered* memory pressure (§7), so blk16 is further from binding than when the study started, not closer.
 
 **A and B are the automation's job** — one sim build, then `-D` flags only. C onward needs a Scala edit and a rebuild per point.
 
@@ -101,7 +102,7 @@ Both marker lines are space-separated `key=value`, and a run needs both files: `
 | A | **Feasibility grid** — `CHUNKS ∈ {4,8,16,32}` x `LAG ∈ {0,1,2,4,8,12}` | blk64, once | 24 | **automation** |
 | B | Variance — `JITTER ∈ {1,2,4}` x `SEED ∈ {1..5}` at A's tightest passing point | reuse A's | 15 | **automation** |
 | C | Floor — sweep `numMemoryBlocks` **down** | 6-8 builds | 12-16 | automation, after A+B |
-| D | DMA rework (§7) — step 1 done, 2-3 open | separate config | — | manual |
+| D | DMA rework (§7) — steps 1-2 done, 3-4 open | separate config | — | manual |
 | E | `maxChunks` area | Vivado | — | manual |
 
 **A** maps the feasible region at fixed TLRAM: for each `(CHUNKS, LAG)`, does it pass and at what cost.
@@ -130,23 +131,25 @@ Keep `SETS=1` except to exercise the collective-ID reset path, and one core for 
 
 ## 7. The DMA path is the real axis
 
-`dma` is 52% of the run while `waitalloc` is 0, so TLRAM sizing currently tunes a resource that costs nothing.
-The count is exact, not approximate — beats are 8 B and one beat now costs one cycle:
+`dma` is 45% of the run while `waitalloc` is 0, so TLRAM sizing still tunes a resource that costs nothing.
+The count is exact, not approximate — beats are 8 B and one beat costs one cycle:
 
 ```
-per chunk:  768 write beats + 768 read beats            = 1536
-16 x 1536 + 48 (s_wait_read_done) + 192 (pass drain)    = 24816
+per chunk:  384 write beats + 768 read beats            = 1152
+16 x 1152 + 48 (s_wait_read_done) + 192 (pass drain)    = 18672
 ```
-Writes: L0 processed 128; L1/L2 incoming 128 + processed 128; L3 incoming 128.
+Writes: processed only, L0/L1/L2 128 each — incoming writes are now free (step 2).
 Reads: L1/L2/L3 each do **two** 128-beat passes — phase 1 reads `incomingBlockFields(level)`, phase 2 `processedBlockFields(level-1)`.
 
-**Step 1 landed 2026-07-31**: split issue/retire counters and rotating source IDs let requests pipeline, so a beat costs 1 cycle instead of 2. `49200 → 24816`, and `tl_dwait` stayed 0 — TLRAM still answers in one cycle, so outstanding depth is not the limit.
+**Step 1 (2026-07-31)** split the issue/retire counters and rotated source IDs so requests pipeline: a beat costs 1 cycle instead of 2. `49200 → 24816`.
+**Step 2 (2026-08-01)** issues each incoming word's Put as it lands in `s_recv_data`, so the 128 incoming write beats per chunk-level overlap `recv` instead of following it. `24816 → 18672`, `recv` unchanged.
+`tl_dwait` stayed 0 through both — TLRAM answers in one cycle, so outstanding depth is not the limit.
 
-Remaining levers reduce beat *count*:
-1. **Write incoming chunks through during receive** — the 128 incoming write beats per chunk-level overlap `recv` instead of following it. → ~18500.
-2. **16-byte beats** — halves every traversal; `beatBytes = 16` at [NIC.scala:999](../chipyard/generators/icenet/src/main/scala/NIC.scala#L999) plus a DMA-only `MEM_ELEMENTS_PER_BEAT` split out of `ELEMENTS_PER_WORD`. → ~9300.
+Remaining levers:
+1. **16-byte beats** — halves every traversal; `beatBytes = 16` at [NIC.scala:999](../chipyard/generators/icenet/src/main/scala/NIC.scala#L999) plus a DMA-only `MEM_ELEMENTS_PER_BEAT` split out of `ELEMENTS_PER_WORD`. → ~9300.
+2. **The `s_wait_write` fast-track is dead code** — it tests `chunkArrivedBitmap` in the same cycle that sets it, so the branch never fires and every incoming chunk waits for the background searcher instead. Predates the rework, so all measurements here are consistent; the gain is in `idle`, not `dma`.
 
 Not available: the accelerator is not on the 128-bit system bus — it binds point-to-point to a private `TLRAM(beatBytes = 8)` at [NIC.scala:997](../chipyard/generators/icenet/src/main/scala/NIC.scala#L997), so no bus width is wasted; and chunk-sized bursts trip TLMonitor, since `supportsGet = TransferSizes(1, beatBytes)` makes `maxTransfer == 8`. Bursting needs a `TLFragmenter`.
 
-**Sizing depends on DMA speed**, and the direction is not obvious: faster DMA frees blocks sooner but also accepts input sooner.
+**Sizing depends on DMA speed**, and the measured direction is that faster DMA *lowers* the requirement: steps 1-2 cut `poolempty` 18700 → 777 even though step 2 also claims each block ~128 cycles earlier.
 Only the ordering floor (`maxLevel × LAG`, capped by CHUNKS) is fixed, so run grid A before and after any DMA change.

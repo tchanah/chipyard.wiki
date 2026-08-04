@@ -1,5 +1,11 @@
 Following document will run you through the full `Chipayard` build process as done on `UNO250` including the integrated `Firesim` Simulation workflow for a custom module that you constructed.
 
+> [!NOTE]
+> This page documents the original `1.11.0`/`1.18.0` setup on `UNO250` (1-FPGA machine). For the
+> current Ubuntu 24.04.4 setup tracking Chipyard `main`/Firesim `1.21.0`, see
+> [Building Chipyard and Firesim](Building-Chipyard-and-Firesim) — both pages stand on their own; this
+> one stays as-is for reference alongside it.
+
 ## Building `Chipyard` and `Firesim`
 
 We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `1.18.0`. 
@@ -24,7 +30,7 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
 03. Follow the `Chipyard` [Initial Repository Setup](https://chipyard.readthedocs.io/en/stable/Chipyard-Basics/Initial-Repo-Setup.html) guide until the `clone` operation. Instead of cloning the original repo, clone this repo and switch to `collective-v2025.4` branch. This repo would clone the custom `icenet` generator (`chipyard/generators/icenet`) as well and for that as well, checkout `collective-v2025.4` branch. 
 
     > [!IMPORTANT]
-    > After Cloning the Repo, make sure to follow the [FireSim Build Modifications for Functionality](https://github.com/tchanah/chipyard/wiki#%EF%B8%8F-firesim-build-modifications-for-functionality) directed on the homepage. 
+    > After Cloning the Repo, make sure to follow [FireSim Build Modifications for Functionality](#%EF%B8%8F-firesim-build-modifications-for-functionality) below. 
 
 04. Run the build as directed in the guide. (`./build-setup.sh riscv-tools`) Make sure to skip `initializing Conda environment` (flag `s 1`) if you're running multiple installations. 
 
@@ -35,6 +41,66 @@ We are using `Chiyard` Stable build `1.11.0` which incorporate `Firesim` build `
     source /tools/Xilinx/Vivado_Lab/2023.1/settings64.sh
     source /tools/Xilinx/Vivado/2021.1/settings64.sh
     ```
+
+## 🛠️ FireSim Build Modifications for Functionality
+
+The following were **required on the `1.11.0`/`1.18.0` setup** (moved here from the wiki Home page).
+Re-evaluated against `main`/`1.21.0` below each — don't reapply blindly on the newer setup.
+
+### 1. Makefile Configuration (`config.mk`)
+
+**Edit** the file `chipyard/sims/firesim/sim/src/main/makefrag/firesim/config.mk` as follows:
+
+```makefile
+# Directory where target-specific sources are located.
+# TARGET_SRC_DIRS ?= $(chipyard_dir)/generators/ # TODO: Add this back in
+TARGET_SRC_DIRS ?= $(chipyard_dir)/generators/firechip
+
+# Directory where sources are located.
+# TARGET_SOURCE_DIRS = $(chipyard_dir)/generators # TODO: Add this back in
+TARGET_SOURCE_DIRS = $(chipyard_dir)/generators/firechip
+```
+
+> [!NOTE] **On `main`/`1.21.0`:** this file no longer exists — that per-target `config.mk` layout was
+> restructured. `TARGET_SOURCE_DIRS` is now set directly in `sim/make/scala-build.mk` via
+> `TARGET_SOURCE_DIRS ?= $(firesim_source_dirs)`. Nothing to reapply as-is; re-test once a custom
+> target needs compiling (Phase B) in case an equivalent adjustment is needed there instead.
+
+### 2. Override FPGA configuration (`run_farm_deploy_managers.py`)
+
+Edit `chipyard/sims/firesim/deploy/runtools/run_farm_deploy_managers.py` line `821` to force FPGA Config due to a read error. This is the config for `UNO250` (1 FPGA):
+
+```python
+def slot_to_bdf(self, slotno: int) -> str:
+        # get fpga information from db
+        self.instance_logger(f"""Determine BDF for {slotno}""")
+        #collect = run(f'cat {self.JSON_DB}')
+        collect = '[{"uid": "Xilinx/21320627M01EA", "device": "xcu250_0", "bdf": "17:00.0"}]' # TODO: remove this
+        db = json.loads(collect)
+        assert slotno < len(db), f"Less FPGAs available than slots ({slotno} >= {len(db)})"
+        return db[slotno]['bdf']
+```
+For the separate 8-node machine, the following config is hard-coded instead:
+```python
+def slot_to_bdf(self, slotno: int) -> str:
+        # get fpga information from db
+        self.instance_logger(f"""Determine BDF for {slotno}""")
+        # collect = run(f'cat {self.JSON_DB}')
+        collect = '[{"uid": "Xilinx/213308367035A", "device": "xcu250_0", "bdf": "25:00.0"}, {"uid": "Xilinx/21330836700WA", "device": "xcu250_0_1", "bdf": "81:00.0"}, {"uid": "Xilinx/21330836904VA", "device": "xcu250_0_2", "bdf": "c1:00.0"}, {"uid": "Xilinx/21330836904EA", "device": "xcu250_0_3", "bdf": "61:00.0"}, {"uid": "Xilinx/21330836700MA", "device": "xcu250_0_4", "bdf": "01:00.0"}, {"uid": "Xilinx/21330836701DA", "device": "xcu250_0_5", "bdf": "a1:00.0"}, {"uid": "Xilinx/21330836904HA", "device": "xcu250_0_6", "bdf": "e1:00.0"}, {"uid": "Xilinx/213308367021A", "device": "xcu250_0_7", "bdf": "41:00.0"}]'
+        db = json.loads(collect)
+        assert slotno < len(db), f"Less FPGAs available than slots ({slotno} >= {len(db)})"
+        return db[slotno]['bdf']
+```
+
+> [!NOTE] **On `main`/`1.21.0`, on `UNO250`:** likely superseded, pending final confirmation.
+> `slot_to_bdf(self, slotno, json_db)` now takes a real path sourced from `config_runtime.yaml`'s
+> `default_fpga_db`, and a genuine `firesim enumeratefpgas` → `create_fpga_database` →
+> `firesim-generate-fpga-db.py` mechanism writes it for real — no more broken/unpopulated `self.JSON_DB`
+> read. An existing `/opt/firesim-db.json` on `UNO250` (dated 2025-05-14, pre-dating this guide) already
+> contains exactly the 1-FPGA hardcoded values above — real, valid data, it just needed correct
+> ownership (see [Building Chipyard and Firesim § 5](Building-Chipyard-and-Firesim)), not a code patch.
+> Final confirmation pending a full `firesim infrasetup` run. The 8-node machine's config is unaffected
+> by any of this `UNO250` work and should be re-evaluated separately on its own host.
 
 ## Creating Custom Modules and associated Configurations
 

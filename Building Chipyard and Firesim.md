@@ -1,81 +1,96 @@
 # Building Chipyard and Firesim
 
-> **Living doc.** Fresh-clone setup on **Ubuntu 24.04.4 LTS**, tracking Chipyard `main` (FireSim `1.21.0`)
-> instead of the pinned `1.11.0`/`1.18.0` combo in
-> [Complete Workflow for Building and Simulating a New Module](Complete-Workflow-for-Building-and-Simulating-a-New-Module).
-
-## Versions
-- Chipyard `main` → FireSim `1.21.0`.
-- Vivado `2021.1` (required for Alveo U250 builds) + Vivado Lab `2023.1` (JTAG/cable tooling).
+Recreation steps for getting Chipyard `main` (FireSim `1.21.0`) working on **Ubuntu 24.04.4 LTS**, Alveo
+U250. Confirmed working end-to-end: Vivado build → drivers → FireSim manager → real RISC-V Linux boot on
+the physical FPGA. Stock `FireSimRocketConfig` only — porting the custom `collective-v2025.4` fork is a
+separate, later step.
 
 ## 1. Vivado on Ubuntu 24.04
-Noble dropped `libtinfo5`/`libncurses5`, which Vivado needs:
 ```bash
 sudo apt install libtinfo-dev libncurses-dev
 sudo ln -s /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5
 sudo ln -s /lib/x86_64-linux-gnu/libncurses.so.6 /lib/x86_64-linux-gnu/libncurses.so.5
 ```
-Also re-run Vivado Lab's cable driver install (udev rules don't survive a fresh OS install):
+Vivado Lab cable drivers:
 ```bash
 cd /tools/Xilinx/Vivado_Lab/2023.1/data/xicom/cable_drivers/lin64/install_script/install_drivers/
-sudo ./install_drivers && sudo usermod -a -G dialout $USER
+sudo ./install_drivers && sudo usermod -a -G dialout $USER   # relogin/reboot to take effect
 ```
 
-## 2. Clone
+## 2. Clone + build
 ```bash
 git clone --recursive https://github.com/ucb-bar/chipyard ~/research/chipyard-new/chipyard
+cd ~/research/chipyard-new/chipyard
+./build-setup.sh riscv-tools   # tmux, hours
 ```
-Fresh clone, not an in-place submodule bump — Chipyard's docs warn against that.
+- Point `FIRESIM_RUNS_DIR`/build dirs at `/scratch`, not home.
+- If it dies mid-run leaving a corrupted sbt boot jar (`missing scala.tools.nsc.Global`):
+  `rm -rf sims/firesim/sim/.sbt/boot/scala-2.12.19`, then resume with `-s 1 -s 2 ...` for the steps
+  already done (needs `source ./env.sh` first in that shell).
 
-## 3. `build-setup.sh riscv-tools`
-Wraps FireSim setup internally (step 6 = `scripts/firesim-setup.sh`) — no separate FireSim setup needed.
-- Long (hours), run in `tmux`. Point build-output dirs (`FIRESIM_RUNS_DIR`, etc.) at `/scratch`, not
-  home — hit "no space left on device" once; `conda clean --all -y` reclaims ~26G if it recurs.
-- A disk-full mid-run can leave a **corrupted sbt boot jar** that silently isn't re-fetched (sbt doesn't
-  checksum "already retrieved" files). Symptom: `missing scala.tools.nsc.Global`. Fix:
-  `rm -rf sims/firesim/sim/.sbt/boot/scala-2.12.19` and retry.
-- Resuming with `-s N` needs `source ./env.sh` first (sets `$RISCV`; steps 3/10 hard-fail without it).
+## 3. XDMA / XVSEC drivers
+Per [`docs.fires.im` § Local-FPGA-Initial-Setup](https://docs.fires.im/en/latest/Local-FPGA-Initial-Setup.html#initial-local-setup).
+Stock Xilinx repo doesn't support 6.4+ kernels — use the `joonho3020` fork:
+```bash
+git clone https://github.com/joonho3020/dma_ip_drivers ~/dma_ip_drivers_24 && cd ~/dma_ip_drivers_24
+git checkout ubuntu-24-xdma && cd XDMA/linux-kernel/xdma
+sed -i '/^EXTRA_CFLAGS/a ccflags-y += -I$(topdir)/include $(XVC_FLAGS)' Makefile   # kernel 7.0.0 ignores EXTRA_CFLAGS
+sudo make install
 
-## 4. FireSim local-FPGA host setup
-Per [`docs.fires.im` § Local-FPGA-Initial-Setup](https://docs.fires.im/en/latest/Local-FPGA-Initial-Setup.html#initial-local-setup),
-verified against the `1.21.0` tag itself. Stock Xilinx driver repo doesn't support 6.4+ kernels — use
-`github.com/joonho3020/dma_ip_drivers`, branches `ubuntu-24-xdma` / `ubuntu-24-xvsec`. Rebuild whenever
-the kernel *version* changes (not necessarily every reboot).
+git clone https://github.com/joonho3020/dma_ip_drivers ~/dma_ip_drivers_xvsec_24 && cd ~/dma_ip_drivers_xvsec_24
+git checkout ubuntu-24-xvsec && cd XVSEC/linux-kernel/
+make clean all && sudo make install
+sudo depmod -a && sudo modprobe xvsec   # doesn't auto-load like XDMA does
+```
+Rebuild both whenever the kernel *version* changes (not necessarily every reboot).
 
-Two gotchas hit on kernel `7.0.0-28-generic`:
-- **XDMA's Makefile uses the legacy `EXTRA_CFLAGS` var — this kernel's Kbuild ignores it entirely**,
-  so the `-I` include path never reaches the compiler → `libxdma_api.h: No such file or directory`.
-  Fix in `XDMA/linux-kernel/xdma/Makefile`:
-  ```bash
-  sed -i '/^EXTRA_CFLAGS/a ccflags-y += -I$(topdir)/include $(XVC_FLAGS)' Makefile
+## 4. FireSim host setup
+```bash
+sudo cp sims/firesim/deploy/sudo-scripts/* /usr/local/bin
+sudo cp sims/firesim/platforms/xilinx_alveo_u250/scripts/* /usr/local/bin
+ln -s ~/.ssh/firesim.pem ~/firesim.pem        # deploy/firesim hardcodes this path
+sudo chown $USER:$USER /opt/firesim-db.json   # must be owned by you, not just readable
+```
+Skip `addgroup firesim` + sudoers if you already have passwordless `sudo` — the scripts run via `sudo`
+regardless of group membership.
+
+## 5. Config files (`sims/firesim/deploy/`)
+- **`config_build.yaml`**: `build_farm.base_recipe: externally_provisioned.yaml`, `default_build_dir:
+  /scratch/FIRESIM_RUNS_DIR`, `builds_to_run: [alveo_u250_firesim_stock_rocket]`.
+- **`config_build_recipes.yaml`**: add
+  ```yaml
+  alveo_u250_firesim_stock_rocket:
+      PLATFORM: xilinx_alveo_u250
+      TARGET_PROJECT: firesim
+      DESIGN: FireSim
+      TARGET_CONFIG: FireSimRocketConfig
+      PLATFORM_CONFIG: WithPrintfSynthesis_BaseXilinxAlveoU250Config
+      deploy_quintuplet: null
+      platform_config_args: {fpga_frequency: 60, build_strategy: TIMING}
+      post_build_hook: null
+      metasim_customruntimeconfig: null
+      bit_builder_recipe: bit-builder-recipes/xilinx_alveo_u250.yaml
   ```
-  (XVSEC's Makefile already uses `ccflags-y` — no patch needed there.)
-- **XVSEC builds/installs but doesn't auto-load** (XDMA does, via PCI-ID auto-probe on `10ee:903f`).
-  After `make install`: `sudo depmod -a && sudo modprobe xvsec`.
+- **`config_runtime.yaml`**: `run_farm.base_recipe: externally_provisioned.yaml`, `default_platform:
+  XilinxAlveoU250InstanceDeployManager`, `default_simulation_dir: /scratch/FIRESIM_RUNS_DIR`,
+  `default_fpga_db: /opt/firesim-db.json`, `run_farm_hosts_to_use: [localhost: one_fpgas_spec]`,
+  `target_config.default_hw_config: alveo_u250_firesim_stock_rocket`, `workload.workload_name:
+  br-base-uniform.json`.
+- **`config_hwdb.yaml`**: add the `bitstream_tar` entry printed at the end of the build (step 6).
 
-Also standard: `firesim` group, `openssh-server`, `/etc/security/limits.conf` hard file limit. None of
-this survives a fresh OS reinstall (even if `/home`/`/tools` do) — kernel modules, `/etc/group`, limits,
-udev rules are OS-partition state.
+## 6. Build, deploy, run
+```bash
+tmux new -s firesim_build
+firesim buildbitstream   # hours; prints the config_hwdb.yaml entry to add when done
+firesim infrasetup
+firesim runworkload
+```
+Watch it boot: `tail -f /scratch/FIRESIM_RUNS_DIR/sim_slot_0/uartlog` → ends at `buildroot login:`.
 
-## 5. FireSim manager quirks (1.21.0)
-- **`deploy/firesim` hardcodes `~/firesim.pem`**, but the docs create the key at `~/.ssh/firesim.pem`.
-  Fix without duplicating the key: `ln -s ~/.ssh/firesim.pem ~/firesim.pem`.
-- **`default_fpga_db` (`config_runtime.yaml`) must be *owned* by your user**, not just readable —
-  `create_fpga_database` unconditionally overwrites it every `enumeratefpgas`/`infrasetup`. Fix ownership
-  in place, don't relocate it even if a valid file already exists there: `sudo chown $USER:$USER <path>`.
+To stop: `terminaterunfarm` is a no-op for on-prem (`externally_provisioned`) setups by design — use
+```bash
+sudo pkill -f switch0; sudo pkill -f FireSim-xilinx_alveo_u250
+```
 
 See [Complete Workflow § FireSim Build Modifications for Functionality](Complete-Workflow-for-Building-and-Simulating-a-New-Module)
-for the `1.11.0`/`1.18.0` source-patch history and re-evaluated status on `main`/`1.21.0`.
-
-## Status
-- [x] Vivado 2021.1 (libtinfo/libncurses fix) — confirmed, build reached real synthesis with no errors
-- [x] `build-setup.sh riscv-tools` — completed clean
-- [x] Verilator smoke test (`RocketConfig` + `rv64ui-p-simple`) — passed
-- [x] Cable drivers, XDMA, XVSEC — all loaded (`lsmod` confirmed)
-- [x] FireSim manager SSH layer — confirmed working
-- [ ] Stock `FireSimRocketConfig` bitstream build (`alveo_u250_firesim_stock_rocket`) — **running**,
-      into Vivado `synth_1`
-- [ ] `firesim infrasetup && firesim runworkload` with `br-base-uniform.json` — pending build; the real
-      test of whether the old `slot_to_bdf` hardcode is still needed
-- [ ] Phase B: re-point `icenet` to `tchanah/icenet`, cherry-pick fork commits, port `tests/Makefile` →
-      `tests/CMakeLists.txt`
+for the `1.11.0`/`1.18.0` patch history — none of those patches were needed here.

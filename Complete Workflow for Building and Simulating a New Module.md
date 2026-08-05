@@ -92,15 +92,14 @@ def slot_to_bdf(self, slotno: int) -> str:
         return db[slotno]['bdf']
 ```
 
-> [!NOTE] **On `main`/`1.21.0`, on `UNO250`:** likely superseded, pending final confirmation.
+> [!NOTE] **On `main`/`1.21.0`, on `UNO250`: confirmed, this patch is not needed.**
 > `slot_to_bdf(self, slotno, json_db)` now takes a real path sourced from `config_runtime.yaml`'s
 > `default_fpga_db`, and a genuine `firesim enumeratefpgas` → `create_fpga_database` →
 > `firesim-generate-fpga-db.py` mechanism writes it for real — no more broken/unpopulated `self.JSON_DB`
-> read. An existing `/opt/firesim-db.json` on `UNO250` (dated 2025-05-14, pre-dating this guide) already
-> contains exactly the 1-FPGA hardcoded values above — real, valid data, it just needed correct
-> ownership (see [Building Chipyard and Firesim § 5](Building-Chipyard-and-Firesim)), not a code patch.
-> Final confirmation pending a full `firesim infrasetup` run. The 8-node machine's config is unaffected
-> by any of this `UNO250` work and should be re-evaluated separately on its own host.
+> read. `/opt/firesim-db.json` (owned by your user, not root) already had the correct 1-FPGA values —
+> `firesim infrasetup && firesim runworkload` completed a full run and booted Linux on real hardware
+> with no code patch applied. The 8-node machine's config is unaffected by any of this `UNO250` work and
+> should be re-evaluated separately on its own host.
 
 ## Creating Custom Modules and associated Configurations
 

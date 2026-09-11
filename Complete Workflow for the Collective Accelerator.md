@@ -17,8 +17,41 @@ After committing in a submodule, `git add` it in chipyard and commit, or fresh c
 
 ## 1. Machine setup (once per machine)
 
-Vivado, the XDMA/XVSEC drivers and the FireSim host setup are in [Building Chipyard and Firesim](Building-Chipyard-and-Firesim) §1, §3 and §4.
 Vivado 2021.1 builds bitstreams; Vivado Lab 2023.1 programs over JTAG.
+
+```bash
+sudo apt install libtinfo-dev libncurses-dev
+sudo ln -s /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5
+sudo ln -s /lib/x86_64-linux-gnu/libncurses.so.6 /lib/x86_64-linux-gnu/libncurses.so.5
+
+cd /tools/Xilinx/Vivado_Lab/2023.1/data/xicom/cable_drivers/lin64/install_script/install_drivers/
+sudo ./install_drivers && sudo usermod -a -G dialout $USER   # relogin/reboot to take effect
+```
+
+XDMA/XVSEC: stock Xilinx repo doesn't support 6.4+ kernels — use the `joonho3020` fork, and rebuild both whenever the kernel *version* changes:
+
+```bash
+git clone https://github.com/joonho3020/dma_ip_drivers ~/dma_ip_drivers_24 && cd ~/dma_ip_drivers_24
+git checkout ubuntu-24-xdma && cd XDMA/linux-kernel/xdma
+sed -i '/^EXTRA_CFLAGS/a ccflags-y += -I$(topdir)/include $(XVC_FLAGS)' Makefile   # kernel 7.0.0 ignores EXTRA_CFLAGS
+sudo make install
+
+git clone https://github.com/joonho3020/dma_ip_drivers ~/dma_ip_drivers_xvsec_24 && cd ~/dma_ip_drivers_xvsec_24
+git checkout ubuntu-24-xvsec && cd XVSEC/linux-kernel/
+make clean all && sudo make install
+sudo depmod -a && sudo modprobe xvsec   # doesn't auto-load like XDMA does; the U250 flow doesn't need it today, but install it for when FireSim does
+```
+
+FireSim host setup, once `chipyard` exists (per [`docs.fires.im`](https://docs.fires.im/en/latest/Local-FPGA-Initial-Setup.html#initial-local-setup)):
+
+```bash
+sudo cp <chipyard>/sims/firesim/deploy/sudo-scripts/* /usr/local/bin
+sudo cp <chipyard>/sims/firesim/platforms/xilinx_alveo_u250/scripts/* /usr/local/bin
+ln -s ~/.ssh/firesim.pem ~/firesim.pem        # deploy/firesim hardcodes this path
+sudo chown $USER:$USER /opt/firesim-db.json   # must be owned by you, not just readable
+```
+
+Skip `addgroup firesim` + sudoers if you already have passwordless `sudo` — the scripts run via `sudo` regardless of group membership.
 
 ## 2. Clone and build
 
@@ -33,6 +66,7 @@ git -C sims/firesim switch collective-v2026.09
 Do **not** clone with `--recursive`: the private `software/spec2026` submodule aborts it and leaves empty submodule worktrees.
 `build-setup.sh` initialises every submodule itself and skips spec2026.
 The submodules come up detached at the pinned commits; the two `switch` lines are only needed before committing in them.
+If `build-setup.sh` dies mid-run leaving a corrupted sbt boot jar (`missing scala.tools.nsc.Global`): `rm -rf sims/firesim/sim/.sbt/boot/scala-2.12.19`, then resume with `-s 1 -s 2 ...` for the steps already done (needs `source ./env.sh` first in that shell).
 
 In every shell:
 

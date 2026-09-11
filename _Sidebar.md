@@ -1,5 +1,4 @@
 🏡 [Home](https://github.com/tchanah/chipyard/wiki)
-* [Building Chipyard and Firesim](https://github.com/tchanah/chipyard/wiki/Building-Chipyard-and-Firesim)
 * [Complete Workflow for the Collective Accelerator](https://github.com/tchanah/chipyard/wiki/Complete-Workflow-for-the-Collective-Accelerator)
 * [Packet Creation with Pytorch](https://github.com/tchanah/chipyard/wiki/Testing-with-Pytorch)
 * [Design-Space Exploration — Verilator Sweeps](https://github.com/tchanah/chipyard/wiki/Design-Space-Exploration)

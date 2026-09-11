@@ -1,10 +1,9 @@
 Following document will run you through the full `Chipayard` build process as done on `UNO250` including the integrated `Firesim` Simulation workflow for a custom module that you constructed.
 
 > [!NOTE]
-> This page documents the original `1.11.0`/`1.18.0` setup on `UNO250` (1-FPGA machine). For the
-> current Ubuntu 24.04.4 setup tracking Chipyard `main`/Firesim `1.21.0`, see
-> [Building Chipyard and Firesim](Building-Chipyard-and-Firesim) — both pages stand on their own; this
-> one stays as-is for reference alongside it.
+> **Archived.** This page documents the original `1.11.0`/`1.18.0` setup on Ubuntu 20.04.
+> The current workflow is [Complete Workflow for the Collective Accelerator](Complete-Workflow-for-the-Collective-Accelerator).
+> Every FireSim change below is now in the [tchanah/firesim](https://github.com/tchanah/firesim) fork or no longer needed on `1.21.0`.
 
 ## Building `Chipyard` and `Firesim`
 
@@ -548,7 +547,7 @@ def slot_to_bdf(self, slotno: int) -> str:
             ...
         ```
 
-        - Update `chipyard/sims/firesim/target-design/switch/switch.cc` with the content of the file [`switch.cc`](https://github.com/tchanah/chipyard/wiki/switch.cc) and also add the file [`udpport.h`](https://github.com/tchanah/chipyard/wiki/udpport.h) to the same folder. 
+        - Update `chipyard/sims/firesim/target-design/switch/switch.cc` and add `udpport.h` to the same folder. Both now live in the fork: [`switch.cc`](https://github.com/tchanah/firesim/blob/collective-v2026.09/target-design/switch/switch.cc), [`udpport.h`](https://github.com/tchanah/firesim/blob/collective-v2026.09/target-design/switch/udpport.h). 
 
 
 

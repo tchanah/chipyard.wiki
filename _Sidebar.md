@@ -1,6 +1,6 @@
 🏡 [Home](https://github.com/tchanah/chipyard/wiki)
 * [Building Chipyard and Firesim](https://github.com/tchanah/chipyard/wiki/Building-Chipyard-and-Firesim)
-* [Complete Workflow for Building and Simulating a New Module](https://github.com/tchanah/chipyard/wiki/Complete-Workflow-for-Building-and-Simulating-a-New-Module)
+* [Complete Workflow for the Collective Accelerator](https://github.com/tchanah/chipyard/wiki/Complete-Workflow-for-the-Collective-Accelerator)
 * [Packet Creation with Pytorch](https://github.com/tchanah/chipyard/wiki/Testing-with-Pytorch)
 * [Design-Space Exploration — Verilator Sweeps](https://github.com/tchanah/chipyard/wiki/Design-Space-Exploration)
 * [Testing Different TLRAM Sizes (Verilator)](https://github.com/tchanah/chipyard/wiki/Different_TLRAM-Sizes)

@@ -2,8 +2,8 @@
 
 Recreation steps for getting Chipyard `main` (FireSim `1.21.0`) working on **Ubuntu 24.04.4 LTS**, Alveo
 U250. Confirmed working end-to-end: Vivado build → drivers → FireSim manager → real RISC-V Linux boot on
-the physical FPGA. Stock `FireSimRocketConfig` only — porting the custom `collective-v2025.4` fork is a
-separate, later step.
+the physical FPGA. Stock `FireSimRocketConfig` only — the collective accelerator workflow on top of this
+setup is [Complete Workflow for the Collective Accelerator](Complete-Workflow-for-the-Collective-Accelerator).
 
 ## 1. Vivado on Ubuntu 24.04
 ```bash
@@ -92,5 +92,5 @@ To stop: `terminaterunfarm` is a no-op for on-prem (`externally_provisioned`) se
 sudo pkill -f switch0; sudo pkill -f FireSim-xilinx_alveo_u250
 ```
 
-See [Complete Workflow § FireSim Build Modifications for Functionality](Complete-Workflow-for-Building-and-Simulating-a-New-Module)
+See the archived [Complete Workflow § FireSim Build Modifications for Functionality](Complete-Workflow-for-Building-and-Simulating-a-New-Module)
 for the `1.11.0`/`1.18.0` patch history — none of those patches were needed here.
